@@ -157,3 +157,9 @@ Python 3.9 或更新版本可运行 `python3 prepare_data.py --help` 查看本�
 - **约束优化**。对标 [o9](https://o9solutions.com/solutions/integrated-business-planning-docs)、[Kinaxis](https://www.kinaxis.com/en/industries/automotive/OEM) 和开源 [OR-Tools](https://github.com/google/or-tools)，Esurance 目前做规则试算，尚不能在产能、物料、库存和交期约束下联合求解采购与排产。
 - **多源情报**。对标 [Quantexa](https://www.quantexa.com/platform/decision-intelligence-platform/)、[i2](https://i2group.com/) 和 [Dataminr](https://www.dataminr.com/products/first-alert/)，Esurance 缺少跨表实体消歧、可复核的关系分析，以及持续监测和交叉核验新信号的能力。
 - **领先信号验证**。以开源 [Tigramite](https://github.com/jakobrunge/tigramite) 和 [DoWhy](https://github.com/py-why/dowhy) 为方法参照，Esurance 尚未把滞后关系筛查、因果假设检验和时间盲测串成可复现的流程。
+
+### 当前项目弱点
+
+- **数据接入薄弱**。依赖历史公开数据和手动输入，缺少持续更新的业务数据。
+- **预测优势未证实**。已有回放和推演，仍未证明跨领域信号能稳定比简单规则更早、更准。
+- **实际成效未验证**。能提出动作和分工，但还缺任务回执和真实试点，无法量化节省多少成本或改善多少交付。
