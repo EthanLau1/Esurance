@@ -151,8 +151,9 @@ Python 3.9 或更新版本可运行 `python3 prepare_data.py --help` 查看本�
 | --- | --- |
 | Ethan 意粉 | Creator |
 
-## 当前弱点
+## 全球对标下的技术差距
 
-- **数据接入薄弱**。主要依赖历史公开数据和手动输入，缺少持续更新的订单、库存、产能和预算数据，跨部门记录也缺少统一匹配。
-- **预测优势尚未证实**。现有案例包含历史回放和条件推演，尚未证明跨领域信号在独立样本上能稳定比简单规则更早、更准。
-- **建议尚未进入实际流程**。页面能列出动作和责任部门，仍缺少业务系统对接、任务回执与执行结果。真实试点中能否减少误报、节约成本或改善交付，仍待验证。
+- **业务建模与执行**。对标 [Palantir Foundry](https://www.palantir.com/docs/foundry/ontology/overview)，Esurance 缺少可持久化的业务对象、关系和可回写的工作流。订单或预算变化后，尚不能联动重算影响并记录执行结果。
+- **约束优化**。对标 [o9](https://o9solutions.com/solutions/integrated-business-planning-docs)、[Kinaxis](https://www.kinaxis.com/en/industries/automotive/OEM) 和开源 [OR-Tools](https://github.com/google/or-tools)，Esurance 目前做规则试算，尚不能在产能、物料、库存和交期约束下联合求解采购与排产。
+- **多源情报**。对标 [Quantexa](https://www.quantexa.com/platform/decision-intelligence-platform/)、[i2](https://i2group.com/) 和 [Dataminr](https://www.dataminr.com/products/first-alert/)，Esurance 缺少跨表实体消歧、可复核的关系分析，以及持续监测和交叉核验新信号的能力。
+- **领先信号验证**。以开源 [Tigramite](https://github.com/jakobrunge/tigramite) 和 [DoWhy](https://github.com/py-why/dowhy) 为方法参照，Esurance 尚未把滞后关系筛查、因果假设检验和时间盲测串成可复现的流程。
