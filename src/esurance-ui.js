@@ -22,6 +22,7 @@ function cancelRequest(){
  $('report').removeAttribute('aria-busy');
 }
 function edit(){
+ $('samples').hidden=!catalog.length;
  document.body.classList.remove('viewing');
  cancelRequest();
  $('report').hidden=true;$('entry').hidden=false;$('question').hidden=false;
@@ -29,22 +30,23 @@ function edit(){
  updateHint();
 }
 function switchMode(next){
- drafts[mode]=values();mode=next;cancelRequest();
+ drafts[mode]=inputs.map(id=>$(id).value);mode=next;cancelRequest();
  document.body.classList.toggle('company',mode===1);
  $('gov').setAttribute('aria-pressed',mode===0);$('biz').setAttribute('aria-pressed',mode===1);
- $('question').textContent=mode?'成本预测、供应链调整、等等':'预警、成本调整、部门协调';
- $('submit').textContent=mode?'查看预测与建议　→':'查看预警与动作　→';
- $('orgLabel').textContent=mode?'行业或企业':'单位';
- $('deptLabel').textContent=mode?'产品、服务或职责':'部门或职责';
+ $('question').textContent=mode?'你想核对哪项经营安排？':'你想核对哪项工作安排？';
+ $('submit').textContent='分析我的输入　→';
+ $('orgLabel').textContent=mode?'行业或企业（选填）':'单位（选填）';
+ $('deptLabel').textContent=mode?'产品、服务或职责（选填）':'部门或职责（选填）';
  $('org').placeholder=mode?'例如，家具制造、餐饮、物流':'例如，教育局、财政局、生态环境局';
  $('dept').placeholder=mode?'例如，排产采购、门店运营、运力调度':'例如，招生统筹、预算管理、水质监测';
- $('today').placeholder=mode?'可选填订单、销量、库存、成本和交期。':'可选填今天的新情况、现有资源和需要判断的时间。';
+ $('today').placeholder=mode?'例如，订单 1700 套，8 周后交货，周产能 200 套。也可以直接粘贴表格。':'例如，每周新增 130 件，每周可办 100 件，积压 20 件，未来 2 周。也可以直接粘贴表格。';
+ $('supported').textContent=mode?'可核算订单与产能、零件缺口、备餐和补货。订单请写明数量、交期和每周产能。':'可核算办件积压、学位和桌椅缺口。算积压请写明每周新增、每周可办、已有积压及周期。';
  renderSamples();
  setInputs(drafts[mode]);edit();
 }
 function renderSamples(){
  $('samples').hidden=!catalog.length;
- const label=document.createElement('span');label.textContent='案例';label.className='demo-label';
+ const label=document.createElement('span');label.textContent='查看示例';label.className='demo-label';
  $('samples').replaceChildren(label);
  for(const item of catalog.filter(entry=>entry.role===modeNames[mode])){
   const button=document.createElement('button');
@@ -68,7 +70,7 @@ async function openCase(id){
  activeRequest=new AbortController();
  $('report').hidden=true;$('entry').hidden=false;$('question').hidden=false;
  $('caseQuestion').textContent='';
- $('status').textContent='正在匹配数据并生成分析…';
+ $('status').textContent='正在打开示例…';
  try{
   const result=await caseRequest(id,activeRequest.signal);
   if(token!==requestNumber)return;
@@ -77,7 +79,7 @@ async function openCase(id){
  }catch(error){
   if(error.name!=='AbortError'&&token===requestNumber){
    edit();
-   $('status').textContent='分析暂时未加载，请重新点击该方向。';
+   $('status').textContent='示例加载失败，你的输入已保留。';
   }
  }finally{
   if(token===requestNumber)activeRequest=null;
@@ -196,6 +198,11 @@ function fillResultList(id,items){
  }
 }
 function show(r,org,dept,demo=false){
+ if(!r.origin||demo!==(r.origin==='sample')||(!demo&&(r.caseId||r.profile||r.visual)))throw Error('结果来源与请求不匹配');
+ $('samples').hidden=!demo;
+ $('origin').textContent=demo?'示例 · 未使用你的输入':({
+  incomplete:'需要补充或核对信息',table:'你的表格',input:'按你的输入计算',reference:'历史记录对照',replay:'历史回放'
+ })[r.origin]||'本次查询';
  document.body.classList.add('viewing');
  $('report').classList.toggle('visual',!!r.visual);
  $('standardReport').hidden=!!r.visual;
@@ -226,7 +233,7 @@ function show(r,org,dept,demo=false){
  renderCharts('historyCharts',r.historyCharts);
  renderCharts('forecastCharts',r.forecastCharts);
  $('report').classList.toggle('demo',demo);
- $('edit').textContent=demo?'返回输入':'修改输入';
+ $('edit').textContent=demo?'返回我的输入':'修改输入';
  $('report').classList.toggle('has-answer',answered);
  $('headline').before(outcome);
  outcome.hidden=answered&&!replayed;
@@ -301,8 +308,12 @@ function show(r,org,dept,demo=false){
 $('entry').onsubmit=async event=>{
  event.preventDefault();
  const [org,dept,text]=values();
- if(!text){$('status').textContent='请填写需要核算的情况；代码版本不附带演示数据。';return;}
  cancelRequest();
+ if(!text){
+  $('status').textContent='请填写具体情况或粘贴数据。公开代码不附带历史案例数据。';
+  $('today').focus();return;
+ }
+ $('status').textContent='正在核对你提供的信息…';
  const token=requestNumber;activeRequest=new AbortController();
  const body={role:modeNames[mode],org,dept,text};
  try{
@@ -310,24 +321,24 @@ $('entry').onsubmit=async event=>{
   if(location.protocol==='file:')result=profiles.analyze(mode,org,dept,text);
   else{
    const response=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:activeRequest.signal});
-   if(!response.ok)throw new Error('分析未完成');
+   if(!response.ok)throw new Error(response.status===409?'校验不一致':'分析未完成');
    result=await response.json();
   }
   if(token!==requestNumber)return;
   show(result,org||(mode?'企业查询':'政务查询'),dept);
  }catch(error){
-  if(error.name!=='AbortError'&&token===requestNumber)$('status').textContent='分析暂时未完成，请重试或选择上方展示方向。';
+  if(error.name!=='AbortError'&&token===requestNumber)$('status').textContent=error.message==='校验不一致'?'计算结果不一致，已停止输出。请核对原始输入。':'分析未完成，你的输入已保留，请重试。';
  }finally{if(token===requestNumber)activeRequest=null}
 };
-$('entry').oninput=updateHint;
+$('entry').oninput=()=>{cancelRequest();updateHint()};
 $('gov').onclick=()=>switchMode(0);$('biz').onclick=()=>switchMode(1);
 $('edit').onclick=()=>{edit();$('today').focus()};
-$('runtime').textContent=location.protocol==='file:'?'本地运行 · 离线可用':'本地分析服务';
+$('runtime').textContent=location.protocol==='file:'?'本地演示 · 离线可用':'本地分析服务';
 switchMode(0);
 
 if(location.protocol!=='file:'){
  fetch('/api/cases').then(response=>response.json()).then(payload=>{
-  if(payload.version!=='code-only-v1'||!payload.cases.every(item=>item.id&&item.label&&item.role))return;
+  if(payload.version!=='code-only-v2'||!payload.cases.every(item=>item.id&&item.label&&item.role))return;
   catalog=payload.cases;
   if(!activeRequest&&$('report').hidden)renderSamples();
  }).catch(()=>{}); // Packaged labels remain available if the catalog request fails.

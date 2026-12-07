@@ -131,22 +131,22 @@ details p{color:#425d66;font-size:14px;margin:6px 0}
 <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
-<header><div class="logo"><i class="mark"></i>Esurance</div><nav aria-label="选择身份"><button id="gov" aria-pressed="true">政务</button><button id="biz" aria-pressed="false">企业</button></nav><small id="runtime">本地运行</small></header>
+<header><div class="logo"><i class="mark"></i>Esurance</div><nav aria-label="选择身份"><button id="gov" aria-pressed="true">政务</button><button id="biz" aria-pressed="false">企业</button></nav><small id="runtime">本地演示</small></header>
 <main>
-
 <h1 id="question"></h1>
-<div id="samples" class="demo-nav" role="group" aria-label="一键演示"></div>
+<div id="samples" class="demo-nav" role="group" aria-label="查看示例，不读取你的输入"></div>
 <form id="entry">
-<div class="entry-title">自主分析</div>
+<div class="entry-title">分析我的情况</div>
 <div class="pair">
 <label><span id="orgLabel">单位</span><input id="org" maxlength="80"></label>
 <label><span id="deptLabel">部门</span><input id="dept" maxlength="80"></label>
 </div>
-<label>今天的情况<textarea id="today" maxlength="2000" rows="4"></textarea></label>
-<div class="row"><button id="submit" class="primary" type="submit">查看预警与动作　→</button></div>
+<label>具体情况或数据<textarea id="today" maxlength="60000" rows="4" aria-describedby="inputHelp"></textarea></label>
+<details id="inputHelp"><summary>可以填写什么？</summary><p id="supported"></p><p>也可以从 Excel 复制表格，保留表头。首列写“月份”或“日期”，例如 2026-03 或 2026-03-15。其余列填数值，单位写在列名里。多张表请按相同对象和时间粒度逐张粘贴，每张保留表头。</p><p>最多 6 张表、12 个不同名称的指标、6 万字符。按共同期间比较数值变化，暂不支持任意问题问答。</p></details>
+<div class="row"><button id="submit" class="primary" type="submit">分析我的输入　→</button></div>
 </form>
 <article id="report" hidden aria-live="polite">
-<div class="row"><span id="context"></span><button id="edit" class="link">修改输入</button></div>
+<div class="row"><div class="report-source"><b id="origin"></b><span id="context"></span></div><button id="edit" class="link">修改输入</button></div>
 <div id="caseMeta" hidden><p id="caseQuestion"></p><small id="caseSnapshot"></small></div>
 <div id="visualReport" hidden></div>
 <div id="standardReport">
@@ -183,9 +183,10 @@ details p{color:#425d66;font-size:14px;margin:6px 0}
 </div>
 <details id="evidence" open><summary id="basisLabel">判断依据</summary><div id="basisCharts" class="chart-grid" hidden></div><div id="basis"></div><div id="methodDetails"></div><div id="source"></div></details>
 </article>
-<div class="sub" id="status"></div>
+<div class="sub" id="status" role="status"></div>
 </main>
 <script src="esurance-engine.js"></script>
+<script src="input-analysis.js"></script>
 <script src="profiles.js"></script>
 <script src="charts.js"></script>
 <script src="esurance-ui.js"></script>

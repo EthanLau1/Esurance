@@ -13,3 +13,8 @@ output/
 *.pdf
 *.pptx
 *.zip
+
+.local/
+.venv/
+*.sqlite
+*.sqlite-*

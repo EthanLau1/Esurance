@@ -71,9 +71,9 @@ function school(s){
  const span=weeks(s);
  if(!classes||!count||reuse===null||cap===null||!span)return missing(['总班数、每班套数、已核复用量、每周可供量和剩余周数中缺失的项'],'请写明开班总数和已核实的可复用总量，例如“计划开 60 个班，每班 40 套，复用 700 套，每周可供 200 套，还有 8 周”。');
  const need=Math.max(0,classes*count-reuse),gap=Math.max(0,need-cap*span);
-
  if(reuse>classes*count)return missing(['本次实际使用的复用数量'],'计入本次的复用套数超过桌椅总需求，请确认可用库存和实际使用量。');
- return {kind:'calculation',risk:gap>0,
+ return {kind:'calculation',
+ constraints:{need,weekly:cap,weeks:span,parts:null,per:null,gap},risk:gap>0,
  cost:{title:gap?'先比较跨校调拨与补供的增量费用':'按净采购量复核预算',scope:'来自本次已确认复用量及交期内供货能力的数量试算。',directions:[['核算依据','桌椅缺口',gap?'当前尚差 '+fmt(gap)+' 套。资产岗核调拨运输与检修，采购岗核新增报价，再比较方案。':'现有供货能力覆盖净需求，按已核清单检查重复采购。']],note:'缺运输、检修、采购单价及安装费用，当前无法给出节省金额。'},
  resultCharts:[barChart('交期内供需对比','套',[['需新供',need],['交期内可供',cap*span,'muted'],['数量缺口',gap,'risk']])],
  basisCharts:[barChart('桌椅总需求与复用量','套',[['总需求',classes*count],['已确认复用',reuse,'muted']])],
@@ -105,13 +105,14 @@ function factory(s){
  const possible=Math.min(qty,finished+Math.min(capacity*span,material));
  const parts=known?(lack?'缺 '+fmt(lack)+' 件零件'+(price!==null?'，按输入单价需 '+money(price*lack):'，单价待核'):'账面零件数量可覆盖这批生产'):'物料能否齐套待核';
  return {kind:'calculation',
+ constraints:{need,weekly:capacity,weeks:span,parts:known?stock:null,per:known?per:null,gap:qty-possible},
  resultCharts:[barChart('订单与交期内可交量',unit,[['订单总量',qty],['最多可覆盖',possible,'muted'],['未覆盖',qty-possible,'risk']]),
  ...weeklyTrend('逐周交付推演',unit,span,'尚未覆盖',w=>Math.max(0,need-Math.min(capacity*w,material)),(finishedInput===null?'未计成品库存':'已扣成品库存')+' · '+(known?'按现有零件、不补货':'仅按产能，物料待核'))],
  basisCharts:[
   barChart('待生产量与产能',unit,[['待生产',need],['交期内产能',capacity*span,'muted']]),
   ...(known?[barChart('关键零件需求与库存','件',[['所需零件',need*per],['库存',stock,'muted'],['零件缺口',lack,'risk']],{note:price!==null?'按所填单价，缺口估算 '+money(price*lack)+'。':''})]:[])
  ],
- title:gap?'产能差 '+fmt(gap)+unit+'，每周需多排约 '+Math.ceil(gap/span)+unit:lack?'生产时间够，先核实 '+fmt(lack)+' 件零件到货':spare?'按当前订单测算，剩余产能 '+fmt(spare)+unit:'按当前订单测算，产能刚好用满',
+ title:gap&&lack?'交期内还差 '+fmt(qty-possible)+unit+'，需要同时核对零件和产能':gap?'产能差 '+fmt(gap)+unit+'，每周需多排约 '+Math.ceil(gap/span)+unit:lack?'生产时间够，先核实 '+fmt(lack)+' 件零件到货':spare?'按当前订单测算，剩余产能 '+fmt(spare)+unit:'按当前订单测算，产能刚好用满',
  desc:span+' 周内，'+(known?'按现有零件与产能':'只按产能')+'最多覆盖订单中的 '+fmt(possible)+unit+'。'+parts+'。',
  steps:[['生产计划',gap?'请车间核实加班或外协能否补足 '+gap+unit+'，对比增产报价和延期成本。':'平均每周安排约 '+Math.ceil(need/span)+unit+'，最后一周按余量收尾。'],
  ['采购',known?(lack?'先扣除已确认按期到厂的合格在途量，再向供应商询价。若产能缺口尚未解决，按已锁定批次分批采购。':'核实零件是否已被其他订单占用，再决定是否追加。'):'补充每套使用几件、零件库存和单价，才能计算应买数量和金额。'],
@@ -229,20 +230,89 @@ function retail(s){
  facts:['对照 · 按最近一周 '+hist.at(-1)+unit+' 延续，预计需 '+hist.at(-1)*period+unit+'。','历史周销量 '+hist.join('、')+'。周中位数 '+typical+' × '+period+' 周，向上取整。','现货 '+stock+'，计入已确认在途 '+(timely?incoming:0)+'。'+(price!==null?'每'+unit+'进价 '+price+' 元。':'')+'按历史销量延续估算，未扣已锁定订单。']}
 }
 const noResult='没有相关分析结果',noData='没有相关分析数据';
+function admissions(i,s){
+ if(!i&&/学位|招生人数|入学人数|潮汐学校/.test(s)){
+  const pupils=[...s.matchAll(/(?:预计入学人数|预计入学|入学人数|报名人数)(?:为|有|:)?(\d+)人/g)];
+  const seats=[...s.matchAll(/(?:可招生学位|可用学位|可提供学位)(?:为|有|:)?(\d+)(?:个|人|席)/g)];
+  const record=s.split(/[。?!；;]/).find(line=>/预计入学|入学人数|报名人数/.test(line)&&/可招生学位|可用学位|可提供学位/.test(line));
+  if(pupils.length===1&&seats.length===1&&record&&!(record.includes('初中')&&record.includes('高中'))){
+   const years=new Set(record.match(/\d{4}年/g)||[]);
+   if(years.size>1)return missing(['同一学年的入学人数与可招生学位数'],'两项数据涉及不同年份，请统一到同一学年。');
+   const demand=Number(pupils[0][1]),capacity=Number(seats[0][1]),gap=demand-capacity;
+   return {kind:'calculation',risk:gap>0,
+    resultCharts:[barChart('同学年学位供需','个',[['需求（每人一席）',demand],['可招生学位',capacity,'muted'],['学位缺口',Math.max(0,gap),'risk']])],
+    title:gap>0?'按所填人数还缺 '+fmt(gap)+' 个学位':gap===0?'所填学位与人数相等':'按所填人数还余 '+fmt(-gap)+' 个学位',
+    desc:'按同一片区、学年和学段核算。预计入学 '+fmt(demand)+' 人，可招生学位 '+fmt(capacity)+' 个。',
+    steps:[['核实',gap>0?'招生计划定稿前，核实周边学校还有多少可用学位。':'先核实报名人数与可招生名额的统计范围。']],
+    coordination:['招生岗与学校核对可招生名额及师资安排。'],facts:['按本次输入计算单个学年的供需差额。跨学段转换时间需要逐年数据。']};
+  }
+ }
+ return null;
+}
 function analyze(i,org,dept,text){
- const s=clean(text),identity=org+dept;
+ let s=clean(text);
+ const ledger=[],notes=[];
+ if(/(?:预计入学人数|可招生学位|订单量|订单|计划开|每班)\d+(?:套|件|台|人|个|班)?(?:待确认|尚未确认|未确认|待核实)/.test(s))
+  return missing(['已确认的需求量'],'请核实需求后再计算。');
+ if(/预计入学人数|可招生学位/.test(s)){
+  const scopes=[...s.matchAll(/(?:^|[,。;])([^,。;\d]{1,8}?[区县镇市])(?=预计入学人数|可招生学位)/g)].map(m=>m[1]);
+  if(new Set(scopes).size>1||new Set(s.match(/20\d\d年/g)).size>1||new Set(s.match(/小学|初中|高中/g)).size>1)
+   return missing(['同片区、同学年、同学段的需求与容量'],'请分开填写不同范围的学位供需。');
+ }
+ if(/周产能|每周可供|每周生产|每周能做|每班|每套用|每周可生产/.test(s)){
+  const revisions=[...s.matchAll(/(?:每周产能|周产能|每周可供|每周生产|每周能做|每周可生产)(已调整为|调整为|已修订为|改为|为|是|:)?(\d+)(套|件|个|台|箱|批)?/g)];
+  if(/(?:下周|下月|未来将|预计|计划将|拟将|明年|\d+月\d+日).{0,8}(?:产能|调整为|改为)|(?:产能|每周可供).{0,10}(?:待确认|未确认|拟调|将调整)/.test(s))
+   return missing(['各期已确认产能'],'请分开填写当前和未来生效的产能与周数。');
+  if(revisions.length>1&&revisions.slice(1).some(m=>!m[1]?.endsWith('为')||m[1]==='为'))
+   return missing(['当前有效的周产能'],'多项产能缺少明确修订关系。');
+  const unit=s.match(/(?:订单量|订单|接单|要交付|需交付|每班)(?:需|配|为|是|:)?\d+(套|件|个|台|箱|批)/)?.[1];
+  const units=[unit,...revisions.map(m=>m[3]),...[...s.matchAll(/(?:现有成品|成品库存|复用|可调入|每)(?:为|是|:)?\d*([套台箱批])/g)].map(m=>m[1])].filter(Boolean);
+  if(new Set(units).size>1)return missing(['统一计量单位或换算关系'],'订单、成品和生产能力的单位不一致。');
+  for(const m of revisions.slice().reverse()){
+   const current=m===revisions.at(-1);
+   ledger.unshift({field:'weekly',value:+m[2],unit:m[3]||unit,status:current?'confirmed':'superseded',source:m[0]});
+   s=s.slice(0,m.index)+(current?'周产能'+m[2]+(m[3]||''):'')+s.slice(m.index+m[0].length);
+  }
+  if(revisions.length>1)notes.push('按明确修订后的周产能 '+revisions.at(-1)[2]+' 计算，旧值不累加。');
+  const part=s.match(/每(?:套|台|件|个)(?:用|需|使用|消耗|配)?\d+(?:件|个|只|根|块|片|颗)(支架|零件|物料|配件|部件|螺丝|电机)/)?.[1];
+  const material=s.match(/(支架|零件|物料|配件|部件|螺丝|电机)库存/)?.[1];
+  if(part&&material&&part!==material)return missing(['同一物料的用量与库存'],'每件用量和库存指向不同物料。');
+  if(/(?:已|被)?(?:占用|冻结|锁定|预留)(?:了|为|:)?\d+\.\d+|\d+(?:件|套|台)(?:已|被)(?:占用|冻结|锁定)/.test(s))
+   return missing(['已扣除占用的净可用量'],'占用数量的单位或归属需要核对。');
+  const holds=[...s.matchAll(/(?:占用|冻结|锁定|预留)(?:了|为|:)?(\d+)(件|套|个|台)?/g)];
+  const stocks=[...s.matchAll(/(支架库存|零件库存|物料库存|原料库存|配件库存|部件库存|库存支架|库存零件|可用支架|可用零件|现有支架|现有零件|成品库存|现有成品|库存成品|复用|可调入|可用桌椅|已有桌椅)(?:为|是|:|有)?(\d+)(件|套|个|台)?/g)];
+  if(holds.length>1||holds.length&&(stocks.length!==1||/可用|已扣|不含|待确认|未确认/.test(s))||new Set(stocks.map(m=>/成品/.test(m[1])?'成品':/复用|调入|桌椅/.test(m[1])?'桌椅':'物料')).size!==stocks.length)
+   return missing(['扣除占用及冻结后的净可用量'],'请确认占用范围、重叠和对应物料，避免重复扣减。');
+  for(const m of stocks.reverse()){
+   const pending=/(?:尚未确认|未核实|待确认|待核实|未确认|预计|拟)$/.test(s.slice(0,m.index))||/^(?:尚未确认|待确认|未确认|未核实|待核实|在途|未到货)/.test(s.slice(m.index+m[0].length));
+   const held=Number(holds[0]?.[1]||0),net=pending?0:+m[2]-held;
+   if(net<0||holds[0]?.[2]&&m[3]&&holds[0][2]!==m[3])return missing(['同单位的净库存'],'占用量与库存冲突。');
+   ledger.push({field:m[1],value:+m[2],unit:m[3],held,net,status:pending?'pending':'confirmed',source:m[0]});
+   if(pending||held){
+    notes.push(m[1]+m[2]+(pending?' 尚未确认，本次按已确认量 0 计算。':' 扣除不可用量 '+held+'，净可用 '+net+'。'));
+    s=s.slice(0,m.index).replace(/(?:未确认|待确认|尚未确认|未核实|预计|拟)$/,'')+m[1]+net+(m[3]||'')+s.slice(m.index+m[0].length).replace(/^(?:尚未确认|待确认|未确认|待核实|未核实)/,'');
+   }
+  }
+ }
+ const result=calculate(i,org,dept,text,s);
+ for(const entry of ledger)Object.assign(entry,{scope:org,department:dept,event:null,available:null,ingested:null,revised:null});
+ if(result.constraints&&Object.values(result.constraints).some(v=>v!==null&&!Number.isSafeInteger(v)))return missing(['可精确核算的整数数量'],'数量超出精确计算范围。');
+ return {...result,inputs:ledger,facts:[...notes,...(result.facts||[])]};
+}
+function calculate(i,org,dept,text,s){
+ const identity=org+dept;
  if(/(?:每周可供|周产能|每周产能|每周可办|可调出|已订|已备|库存|订单量|预计入学人数|可招生学位)[:为有]?[0-9]+[.][0-9]+(?:个|人|份|套|台|件)/.test(s))return missing(['整数数量'],'请核对份数、件数或人数，避免把小数截断后计算。');
  if(/[-−]\d|负数/.test(s.replace(/\d{4}-\d{1,2}-\d{1,2}/g,'')))return missing(['可核实的非负数量'],'请分开写明当前数量和变化方向。');
  if(/\d{13,}/.test(s.replace(/A\d{22}/gi,'')))return missing(['有效数量'],'数值超出当前可核算范围，请检查单位和输入。');
  if(/(?:未确认|待确认|尚未确认|未核实|预计可|拟)复用|复用\d+套(?:尚未|未|待)确认/.test(s))return missing(['已核实的复用数量'],'待确认的桌椅还不能计入可用量。');
  if(/订单(?:已)?取消|取消订单|预订(?:已)?取消|取消预订|已取消/.test(s))return missing(['取消后仍有效的数量'],'请按取消后的净订单或净预订量重新填写。');
-
+ const supplied=admissions(i,s);if(supplied)return supplied;
  if(/(?:库存|订单|预订|已备|产能|每班|可调出|待办|积压|销量)(?:为|是|:)?(?:未知|待定|不详|未确认|待确认|不确定)/.test(s)){
   return missing(['已核实的业务数量'],'有关键数量尚未确认，请补齐后再计算。')
  }
  if(!i){
   if(/学位|招生人数|入学人数|潮汐学校/.test(s))return missing(['片区分学年、分学段的入学需求和可招生学位数'],'缺少对应片区的供需记录，暂时算不出增班时间。');
-  if(/溶解氧|水质|监测站/.test(s+identity))return missing(['已授权的监测记录与分析模型'],'代码版本不附带监测样本，无法根据历史读数给出结果。');
+  if(/溶解氧|水质|监测站/.test(s+identity))return missing(['已授权的监测记录与分析模型'],'公开代码不附带监测样本，无法返回历史分析。');
   if(/课桌|桌椅|开班|每班/.test(s))return school(s+identity);
   if(/办件|积压|受理|新增|工单|待办|待处理/.test(s))return workload(s);
   return missing(['可量化的工作记录'],'可按周预测办件积压或核算学校桌椅缺口。当前情况缺少对应的可计算依据。')

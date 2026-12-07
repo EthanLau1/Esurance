@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Esurance · 决策工作区</title><link rel="icon" href="data:,"><link rel="stylesheet" href="work.css"><script defer src="work.js"></script></head>
+<body><header><div><strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M0 9 16 1 32 9 16 17ZM0 16l5-2.5 11 5.6 11-5.6 5 2.5-16 8ZM0 23l5-2.5 11 5.6 11-5.6 5 2.5-16 8Z"/></svg>Esurance</strong><nav><button data-page="plan">方案推演</button><button data-page="system">对象关系</button><button data-page="records">决策记录</button></nav><a href="/">返回分析</a></div></header>
+<main><div id="notice" role="alert" hidden></div>
+<section id="plan"><div class="row head"><h1 id="title">资源安排</h1><select aria-label="业务场景" id="scenario"></select><small>▣　 本机工作区</small></div>
+<p id="intro">两期资源安排 · 示例参数</p>
+<div class="grid"><form id="params"><h2>资源约束 <button class="quiet" type="button" id="reset">恢复示例</button></h2><div id="fields"></div></form>
+<article><h2>方案比较</h2><div id="result" aria-live="polite">正在加载求解器…</div>
+<div class="end"><small>仅存本机，不会发送通知或下单</small><button id="seal" class="primary" disabled>封存方案</button></div></article></div>
+<aside id="context"></aside></section>
+<section id="system" hidden><h1>对象关系</h1><p>查看当前方案的资源依赖、变更影响和负责岗位。</p><article id="relations"></article></section>
+<section id="records" hidden><div class="row"><h1>决策记录</h1><button class="quiet" id="refresh">刷新记录</button></div><p>本机手工回执 · 按版本保留原判断与实际结果 · 未连接外部部门</p><div id="ledger"></div></section>
+</main>
+<dialog id="modal"><form id="save"><h2>封存当前判断</h2><p id="chosen"></p>
+<label>对象与批次<input name="title" required maxlength="120" placeholder="产品、批次或任务名"></label>
+<label>参数来源与适用期间<input name="source" required maxlength="400"></label>
+<label>负责岗位<input name="owner" required maxlength="120"></label>
+<label>决策截止时间（本机时区）<input name="deadline" type="datetime-local" required></label>
+<p id="problem" role="alert"></p><div class="end"><button type="button" id="cancel">取消</button><button class="primary">确认封存</button></div></form></dialog>
+</body></html>

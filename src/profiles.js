@@ -1,13 +1,10 @@
 'use strict';
 (function(){
 function createProfiles(engine){
+ const input=typeof module!=='undefined'&&module.exports?require('./input-analysis.js'):globalThis.EsuranceInput;
  const catalog=[];
- function getCase(){return {state:engine.states.noData,title:'没有相关分析数据',desc:'代码版本不附带案例数据。',facts:[]};}
- function analyze(mode,org,dept,text){
-  const result=engine.analyze(mode,org,dept,text);
-  return {facts:[],steps:[],coordination:[],...result};
- }
- return {catalog,getCase,analyze};
+ function getCase(){return undefined;}
+ return {catalog,getCase,analyze:(...args)=>input.analyze(engine,...args),fmt:engine.fmt};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=createProfiles;
 else globalThis.EsuranceProfiles=createProfiles(globalThis.EsuranceEngine);
