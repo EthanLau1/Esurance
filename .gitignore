@@ -1,0 +1,15 @@
+.DS_Store
+node_modules/
+.env
+.env.*
+*.log
+__pycache__/
+data/
+private-data/
+output/
+*.csv
+*.jsonl
+*.xlsx
+*.pdf
+*.pptx
+*.zip

@@ -1,0 +1,8 @@
+{
+  "name": "esurance",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Esurance 前后端代码，不包含数据",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node server.cjs" }
+}
