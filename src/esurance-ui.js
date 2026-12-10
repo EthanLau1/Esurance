@@ -32,6 +32,8 @@ function edit(){
 function switchMode(next){
  drafts[mode]=inputs.map(id=>$(id).value);mode=next;cancelRequest();
  document.body.classList.toggle('company',mode===1);
+ const bulk=$('bulk-analysis');
+ if(bulk){bulk.hidden=location.protocol==='file:';bulk.href='/analysis?mode='+modeNames[mode]}
  $('gov').setAttribute('aria-pressed',mode===0);$('biz').setAttribute('aria-pressed',mode===1);
  $('question').textContent=mode?'你想核对哪项经营安排？':'你想核对哪项工作安排？';
  $('submit').textContent='分析我的输入　→';

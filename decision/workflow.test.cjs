@@ -1,0 +1,38 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+process.env.ESURANCE_LOCAL=fs.mkdtempSync(path.join(os.tmpdir(),'workflow-'));
+const init=require('./api.cjs');
+test('all roles confirm latest plan before approval, execution and independent verification',async()=>{
+ const api=init(null,'test'),{cases,keys}=await api('catalog'),c=cases[3];
+ const p=Object.fromEntries(keys.map((k,i)=>[k,c.sample[i]]));
+ let r=await api('create',{caseId:c.id,p,choice:'combined',source:'test',owner:'test',title:'test',deadline:new Date(Date.now()+3600000).toISOString()});
+ const call=(action,data={},actor)=>api(action,{id:r.id,rev:r.rev,...data},actor);
+ const approve={id:'approver',roles:['审批']},execute={id:'operator',roles:['执行']},verify={id:'verifier',roles:['核验']};
+ await assert.rejects(call('outcome',{actual:0,note:'x',evidence:'x'},verify),e=>e.status===409);
+ await assert.rejects(call('approve',{evidence:'x'},approve),e=>e.status===409);
+ await assert.rejects(call('approve',{evidence:'x'}),e=>e.status===403);
+ for(const [role] of c.contacts)r=await call('receipt',{role,note:'确认',status:'confirmed'});
+ r=await call('approve',{evidence:'approval-1'},approve);
+ await assert.rejects(call('outcome',{actual:0,note:'x',evidence:'x'},verify),e=>e.status===409);
+ r=await call('execute',{evidence:'execution-1'},execute);
+ await assert.rejects(call('outcome',{actual:0,note:'x',evidence:'x'},{id:'approver',roles:['核验']}),e=>e.status===403);
+ r=await call('outcome',{actual:0,note:'x',evidence:'verification-1'},verify);
+ assert.equal(r.workflow.status,'已核验');
+});
+test('accepted and disputed tasks block approval and a plan change invalidates prior confirmations',async()=>{
+ const api=init(null,'test','revision'),{cases,keys}=await api('catalog'),c=cases[3];
+ const p=Object.fromEntries(keys.map((k,i)=>[k,c.sample[i]]));
+ let r=await api('create',{caseId:c.id,p,choice:'combined',source:'test',owner:'test',title:'test',deadline:new Date(Date.now()+3600000).toISOString()});
+ const call=(action,data={},actor)=>api(action,{id:r.id,rev:r.rev,...data},actor),approver={id:'a',roles:['审批']};
+ for(const [role] of c.contacts)r=await call('receipt',{role,note:'已收到',status:'accepted'});
+ await assert.rejects(call('approve',{evidence:'x'},approver),e=>e.status===409);
+ for(const [role] of c.contacts)r=await call('receipt',{role,note:'确认',status:'confirmed'});
+ r=await call('receipt',{role:c.contacts[0][0],note:'有异议',status:'objection'});
+ await assert.rejects(call('approve',{evidence:'x'},approver),e=>e.status===409);
+ const node=c.nodes.find(n=>n.fields.includes('parts'));
+ r=await call('receipt',{role:node.role,note:'变更',status:'confirmed',key:'parts',value:0});
+ assert.equal(r.workflow.planVersion,2);
+ assert.deepEqual(Object.keys(r.workflow.confirmations),[node.role]);
+ await assert.rejects(call('approve',{evidence:'x'},approver),e=>e.status===409);
+});

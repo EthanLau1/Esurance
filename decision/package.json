@@ -2,10 +2,12 @@
   "name": "esurance-local-decisions",
   "private": true,
   "version": "0.3.0",
-  "engines": { "node": ">=22.13.0" },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "start": "node start.cjs",
-    "test": "node --test native.test.cjs service.test.cjs http.test.cjs",
-    "test:dual": "ESURANCE_ENGINE=ortools node --test native.test.cjs service.test.cjs http.test.cjs"
+    "test": "node --test *.test.cjs",
+    "test:dual": "ESURANCE_ENGINE=ortools node --test *.test.cjs"
   }
 }

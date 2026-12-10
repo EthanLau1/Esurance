@@ -10,11 +10,13 @@ const {check}=require('./decision/check.cjs');
 const profiles=require('./src/profiles.js')(engine);
 const appDirectory=path.join(__dirname,'src');
 const port=Number(process.env.ESURANCE_PORT||8787);
+const localDirectory=process.env.ESURANCE_LOCAL||path.join(__dirname,'.local');
 const buildHash=crypto.createHash('sha256');
 for(const name of ['input-analysis.js','charts.js','dashboard.css','esurance-engine.js','profiles.js','esurance-ui.js','Esurance行动工作台.html']){
  buildHash.update(fs.readFileSync(path.join(appDirectory,name)));
 }
 for(const name of ['decision/watch.cjs','decision/discovery.cjs','decision/check.cjs','decision/capacity.py','server.cjs'])buildHash.update(fs.readFileSync(path.join(__dirname,name)));
+for(const name of fs.readdirSync(path.join(__dirname,'analysis')).sort().filter(name=>/\.(?:cjs|js|html|css)$/.test(name)))buildHash.update(fs.readFileSync(path.join(__dirname,'analysis',name)));
 buildHash.update(require('./decision/http.cjs').build);
 const build=buildHash.digest('hex').slice(0,16);
 if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('ESURANCE_PORT 需要为 1024—65535 的整数');
@@ -29,6 +31,8 @@ for(const filename of ['input-analysis.js','charts.js','dashboard.css','Esurance
  allowFile(filename,path.join(appDirectory,filename));
 }
 publicFiles.set('/',path.join(appDirectory,'Esurance行动工作台.html'));
+for(const name of ['index.html','workbench.js','workbench.css'])allowFile('/analysis/'+name,path.join(__dirname,'analysis',name));
+publicFiles.set('/analysis',path.join(__dirname,'analysis','index.html'));
 const mime={'.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.csv':'text/csv; charset=utf-8','.md':'text/plain; charset=utf-8','.pdf':'application/pdf'};
 function json(response,status,payload,head=false){
  const body=JSON.stringify(payload);
@@ -66,14 +70,21 @@ function analyze(body){
  return profiles.analyze(body.role==='gov'?0:1,body.org,body.dept,body.text);
 }
 const authorize=require('./decision/access.cjs').access();
-const monitor=require('./decision/watch.cjs').monitor(build);
-const decision=require('./decision/http.cjs').router(port);
+const monitor=require('./decision/watch.cjs').monitor(build,path.join(localDirectory,'monitor.sqlite'));
+const analysis=require('./analysis/http.cjs').workspace(path.resolve(localDirectory,'analysis'));
+const channelConfig=process.env.ESURANCE_EXCHANGE_CONFIG?JSON.parse(fs.readFileSync(process.env.ESURANCE_EXCHANGE_CONFIG,'utf8')):null;
+const decision=require('./decision/http.cjs').router(port,undefined,channelConfig);
 const server=http.createServer(async(request,response)=>{
  try{
   if(!['127.0.0.1:'+port,'localhost:'+port].includes(request.headers.host))return json(response,403,{error:'主机不匹配'});
   const url=new URL(request.url,'http://127.0.0.1:'+port);
   const pathname=decodeURIComponent(url.pathname);
   const head=request.method==='HEAD';
+  if(pathname.startsWith('/api/v1/')){
+   const origin=request.headers.origin;
+   if(origin&&!['http://127.0.0.1:'+port,'http://localhost:'+port].includes(origin))return json(response,403,{error:'来源不匹配'});
+   return await analysis.route(request,response,url,authorize(request),readBody,json);
+  }
   if(pathname==='/decision/index.html'&&url.searchParams.has('standalone')){
    response.writeHead(302,{Location:'/', 'Cache-Control':'no-store'});return response.end();
   }
@@ -114,12 +125,12 @@ const server=http.createServer(async(request,response)=>{
   stream.on('error',()=>response.destroy());
   stream.pipe(response);
  }catch(error){
-  json(response,error.status||400,{error:error.status?error.message:'请求无法解析'});
+  json(response,error.status||400,{error:error.status?error.message:'请求无法解析',...(error.status&&error.code?{code:error.code}:{})});
  }
 });
 server.on('error',error=>{
  console.error('本地服务启动失败',error.code||error.message);
  process.exitCode=1;
 });
-server.listen(port,'127.0.0.1',()=>console.log('Esurance本地分析服务已启动 http://127.0.0.1:'+port));
-for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>server.close(()=>process.exit(0)));
+server.listen(port,'127.0.0.1',()=>{analysis.start();console.log('Esurance本地分析服务已启动 http://127.0.0.1:'+port)});
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{analysis.stop();server.close(()=>process.exit(0))});

@@ -1,0 +1,23 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
+process.env.ESURANCE_LOCAL=fs.mkdtempSync(path.join(os.tmpdir(),'dispatch-'));
+const init=require('./api.cjs'),{connect}=require('./store.cjs');
+test('dispatch writes a decision and authorized outgoing message in one transaction',async()=>{
+ const a=crypto.generateKeyPairSync('ed25519'),b=crypto.generateKeyPairSync('ed25519');
+ const config={department:'education',privateKey:a.privateKey,peers:{finance:b.publicKey},rules:[{from:'education',to:'finance',purpose:'planning',type:'task',fields:['caseId','gap'],until:'2099-01-01T00:00:00Z'}]};
+ const api=init(null,'test','education',config),{cases,keys}=await api('catalog'),c=cases[0];
+ const p=Object.fromEntries(keys.map((k,i)=>[k,c.sample[i]]));
+ const r=await api('create',{caseId:c.id,p,choice:'combined',source:'synthetic',owner:'test',title:'test',deadline:new Date(Date.now()+3600000).toISOString()});
+ const req={id:r.id,rev:1,requestId:'e1',to:'finance',sequence:1,purpose:'planning',fields:['caseId','gap']};
+ await assert.rejects(api('dispatch',req),e=>e.status===403);
+ await assert.rejects(api('dispatch',{...req,fields:['deadline']},{id:'user',roles:['派发']}),e=>e.status===403);
+ assert.equal((await api('history')).length,1);
+ const updated=await api('dispatch',req,{id:'user',roles:['派发']});assert.equal(updated.rev,2);
+ assert.deepEqual(await api('dispatch',req,{id:'user',roles:['派发']}),updated);
+ await assert.rejects(api('dispatch',{...req,fields:['caseId']},{id:'user',roles:['派发']}),e=>e.status===409);
+ const db=connect(path.join(process.env.ESURANCE_LOCAL,'spaces','education'),'test',config);
+ const messages=db.channel.pending();assert.equal(messages.length,1);
+ const event=JSON.parse(messages[0].body);assert.deepEqual(Object.keys(event.payload),['caseId','gap']);
+ db.close();
+});

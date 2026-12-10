@@ -8,8 +8,8 @@
   },
   "scripts": {
     "start": "node server.cjs",
-    "test": "node --test src/*.test.cjs decision/*.test.cjs",
-    "test:dual": "ESURANCE_ENGINE=ortools node --test src/*.test.cjs decision/*.test.cjs",
+    "test": "node --test --test-concurrency=1 src/*.test.cjs decision/*.test.cjs analysis/*.test.cjs",
+    "test:dual": "ESURANCE_ENGINE=ortools node --test --test-concurrency=1 src/*.test.cjs decision/*.test.cjs analysis/*.test.cjs",
     "start:decision": "node decision/start.cjs"
   }
 }

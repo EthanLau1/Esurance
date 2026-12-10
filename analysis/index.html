@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Esurance · 数据分析工作台</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/analysis/workbench.css">
+<script src="/esurance-engine.js" defer></script>
+<script src="/charts.js" defer></script>
+<script src="/analysis/workbench.js" defer></script>
+</head>
+<body>
+<header class="mast"><a href="/" class="brand">Esurance</a><div class="themes" aria-label="工作区配色"><button data-theme="gov" aria-pressed="true">政务</button><button data-theme="biz" aria-pressed="false">企业</button></div></header>
+<main>
+<h1>数据分析工作台</h1>
+<div class="bar" aria-label="数据集"><label>当前数据集<select id="datasets"><option value="">新建数据集</option></select></label><button type="button" id="refresh" class="outline">刷新</button></div>
+<p id="notice" role="status" aria-live="polite"></p>
+<details id="identity" hidden><summary>连接工作区</summary><form id="auth-form" class="bar"><label>访问令牌<input id="token" type="password" autocomplete="off" required></label><button class="action" type="submit">连接</button></form></details>
+<section class="card" aria-labelledby="import-title">
+<div class="card-head"><h2 id="import-title">导入数据</h2><span class="pill" id="dataset-count" hidden></span></div>
+<form id="upload" class="fields">
+<label id="name-label">数据集名称<input id="dataset-name" maxlength="100" autocomplete="off" placeholder="填写机构或数据集名称"></label>
+<label>CSV 文件<input id="files" type="file" accept=".csv,text/csv" multiple required></label>
+<label>数据出处链接 <span class="quiet">选填</span><input id="source-url" type="url" placeholder="https://"></label>
+<div class="bar"><button type="submit" class="action">导入</button></div>
+</form>
+<div id="jobs"></div>
+<details id="feed" hidden><summary>持续读取增量</summary><div class="bar"><button id="enable-feed" type="button" class="outline"></button><code id="feed-dir"></code></div><p class="quiet">文件写完后再移入收件目录。后台读取新增或更新的 CSV，并在映射已确认时重算。</p></details>
+</section>
+<section class="card" id="mapping" hidden><div class="card-head"><h2>确认字段映射</h2><span class="pill" id="map-status"></span></div><div id="map-tables"></div></section>
+<section class="card" id="analysis" hidden><div class="card-head"><h2>规律发现</h2><div class="bar">
+<label class="quiet">留出期起始日 <input id="holdout" type="date"></label><button id="run" class="action" type="button">开始分析</button></div></div>
+<p id="report-meta" class="quiet"></p>
+<label id="metric-label" hidden>图表指标<select id="metrics"></select></label>
+<div id="plot"></div><div id="patterns"></div><button type="button" class="outline" id="more" hidden>查看更多规律</button>
+</section>
+<section class="card" id="monitor" hidden><div class="card-head"><h2>预警</h2><button id="refresh-alerts" type="button" class="outline">刷新记录</button></div>
+<details id="policy"><summary>配置预警条件</summary>
+<form id="policy-form">
+<div class="fields">
+<label>监测指标<select id="policy-metric" required></select></label>
+<label>判断类型<select id="policy-kind"><option value="observed">已发生异常</option><option value="forecast">预测风险</option></select></label>
+<label>阈值<div class="bar"><select id="direction" aria-label="阈值方向"><option value="gte">达到或高于</option><option value="lte">达到或低于</option></select><input id="threshold" type="number" step="any" required aria-label="阈值"></div></label>
+<label>处置窗口（分钟）<input id="action-minutes" type="number" min="1" max="43200" required></label>
+<label>数据有效期（分钟）<input id="max-age" type="number" min="1" max="43200" required></label>
+<label>接收岗位<input id="recipient" maxlength="80" required placeholder="例如 本地值班"></label>
+<label>策略有效至<input id="expires" type="datetime-local" required></label>
+<label>方式<select id="policy-mode"><option value="shadow">试运行</option><option value="active">工作台提醒</option></select></label>
+<label class="toggle" id="confirm-label" hidden><input id="confirmed" type="checkbox">确认数据范围、阈值、期限及接收岗位</label>
+</div><button type="submit" class="action">保存策略</button>
+</form></details>
+<div id="alerts"></div>
+</section>
+</main>
+</body>
+</html>

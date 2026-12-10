@@ -50,3 +50,14 @@ test('有投入但无兑现须有明确零值，缺报不当零，周边变化�
  d.series[1].scope='乙区';d.series[2].scope='丙区';d.relationships[0].control='需求';
  assert(discover(d,'test',now).signals.length>0);
 });
+test('监测重启恢复并避免重复发出持续中的提醒',()=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'watch-test-')),'watch.sqlite');
+ const d=fixture();for(const s of d.series){s.rows.pop();s.policy.threshold=-1000}
+ const now=Date.parse(date(59.25));
+ const first=require('./watch.cjs').monitor('test',file);
+ assert(first('a',{initial:d,revision:0,id:'test'},now).alerts.length>0);
+ const restarted=require('./watch.cjs').monitor('test',file);
+ const next=restarted('a',{id:'test',revision:1},now);
+ assert.equal(next.revision,2);assert.deepEqual(next.alerts,[]);
+});

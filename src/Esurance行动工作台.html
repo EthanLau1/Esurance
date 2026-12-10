@@ -143,7 +143,7 @@ details p{color:#425d66;font-size:14px;margin:6px 0}
 </div>
 <label>具体情况或数据<textarea id="today" maxlength="60000" rows="4" aria-describedby="inputHelp"></textarea></label>
 <details id="inputHelp"><summary>可以填写什么？</summary><p id="supported"></p><p>也可以从 Excel 复制表格，保留表头。首列写“月份”或“日期”，例如 2026-03 或 2026-03-15。其余列填数值，单位写在列名里。多张表请按相同对象和时间粒度逐张粘贴，每张保留表头。</p><p>最多 6 张表、12 个不同名称的指标、6 万字符。按共同期间比较数值变化，暂不支持任意问题问答。</p></details>
-<div class="row"><button id="submit" class="primary" type="submit">分析我的输入　→</button></div>
+<div class="row"><a class="link" id="bulk-analysis" href="/analysis" hidden>批量数据分析</a><button id="submit" class="primary" type="submit">分析我的输入　→</button></div>
 </form>
 <article id="report" hidden aria-live="polite">
 <div class="row"><div class="report-source"><b id="origin"></b><span id="context"></span></div><button id="edit" class="link">修改输入</button></div>

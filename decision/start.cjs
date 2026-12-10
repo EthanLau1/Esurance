@@ -9,7 +9,8 @@ if(fs.existsSync(path.join(__dirname,'../server.cjs'))&&process.env.ESURANCE_STA
  require('../server.cjs');
  return;
 }
-const handle=require('./http.cjs').router(port);
+const channelConfig=process.env.ESURANCE_EXCHANGE_CONFIG?JSON.parse(fs.readFileSync(process.env.ESURANCE_EXCHANGE_CONFIG,'utf8')):null;
+const handle=require('./http.cjs').router(port,undefined,channelConfig);
 http.createServer(async(req,res)=>{
  const pathname=req.url.split('?')[0];
  if(pathname==='/'){res.writeHead(302,{Location:'/decision/index.html?standalone=1'});return res.end()}
